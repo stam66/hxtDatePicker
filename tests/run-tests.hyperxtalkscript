@@ -1,0 +1,221 @@
+script "hxtDatePickerTests"
+# Headless checks and snapshots. Run with tests/run.sh.
+
+local sFailed, sCount
+
+on startup
+   local tError
+   try
+      runTests
+   catch tError
+      write "ERROR:" && tError & return to stdout
+   end try
+   write sCount && "checks," && sFailed && "failed" & return to stdout
+   quit
+end startup
+
+command check pWhat, pGot, pWanted
+   add 1 to sCount
+   if ("s" & pGot) is not ("s" & pWanted) then
+      add 1 to sFailed
+      write "FAIL" && pWhat & ": got [" & pGot & "] wanted [" & pWanted & "]" & return to stdout
+   end if
+end check
+
+command snap pName
+   local tFile, tSize
+   put $DP_OUT & "/" & pName & ".png" into tFile
+   put (2 * the width of stack "dpTest") & comma & (2 * the height of stack "dpTest") into tSize
+   export snapshot from card 1 of stack "dpTest" at size tSize to file tFile as PNG
+end snap
+
+on hxtDateChanged pDate
+   global gChanged
+   put pDate & return after gChanged
+end hxtDateChanged
+
+on hxtDateInvalid pText
+   global gInvalid
+   put pText & return after gInvalid
+end hxtDateInvalid
+
+command runTests
+   global gChanged, gInvalid
+   local tLibrary, tField, tCalendar, tLimited, tKeys, tPopup, tError, tThrew, tItems
+   put 0 into sFailed
+   put 0 into sCount
+   put the long id of stack $DP_LIB into tLibrary
+   if the revAvailableHandlers of tLibrary is empty then
+      write "library does not compile" & return to stdout
+      exit runTests
+   end if
+   start using stack "hxtDatePicker"
+   insert the script of me into back
+
+   create invisible stack "dpTest"
+   set the defaultStack to "dpTest"
+   set the width of stack "dpTest" to 600
+   set the height of stack "dpTest" to 420
+   if $DP_DARK is "1" then set the backgroundColor of stack "dpTest" to "30,30,32"
+
+   hxtCreateDateField "Due", "20,20,190,48"
+   put the result into tField
+   check "field made", exists(tField), true
+   hxtCreateDateField "Limited", "20,64,190,92"
+   put the result into tLimited
+   hxtCreateCalendar "Month", "320,20"
+   put the result into tCalendar
+   if $DP_DARK is "1" then
+      set the hxtAppearance of tField to "dark"
+      set the hxtAppearance of tLimited to "dark"
+      set the hxtAppearance of tCalendar to "dark"
+   end if
+   check "calendar size", the width of tCalendar & comma & the height of tCalendar, "248,308"
+
+   # dates in and out
+   set the hxtDate of tField to "2024-02-29"
+   check "iso", the hxtDate of tField, "2024-02-29"
+   check "medium text", the hxtDateText of tField is among the items of "29 Feb 2024,Feb 29, 2024", true
+   check "field text", the text of field "input" of tField, the hxtDateText of tField
+   set the hxtDate of tField to "3 Dec 2026"
+   check "month name", the hxtDate of tField, "2026-12-03"
+   set the hxtDate of tField to "December 25, 2026"
+   check "month first", the hxtDate of tField, "2026-12-25"
+   set the hxtDate of tField to "20261231"
+   check "compact", the hxtDate of tField, "2026-12-31"
+   set the hxtDateFormat of tField to "full"
+   set the hxtDate of tField to the hxtDateText of tField
+   check "full round trip", the hxtDate of tField, "2026-12-31"
+   set the hxtDateFormat of tField to "short"
+   set the hxtDate of tField to the hxtDateText of tField
+   check "short round trip", the hxtDate of tField, "2026-12-31"
+   set the hxtDateFormat of tField to "long"
+   set the hxtDate of tField to the hxtDateText of tField
+   check "long round trip", the hxtDate of tField, "2026-12-31"
+   set the hxtDateFormat of tField to "medium"
+   put false into tThrew
+   try
+      set the hxtDate of tField to "31 Feb 2026"
+   catch tError
+      put true into tThrew
+   end try
+   check "bad date throws", tThrew, true
+   set the hxtDate of tField to "1900-03-01"
+   set the hxtDate of tField to "0001-01-01"
+   check "year 1", the hxtDate of tField, "0001-01-01"
+   set the hxtDate of tField to "9999-12-31"
+   check "year 9999", the hxtDate of tField, "9999-12-31"
+   # the engine's own forms
+   set the hxtDate of tField to "2026-12-03"
+   check "dateItems out", the hxtDateItems of tField, "2026,12,3,0,0,0,5"
+   put the hxtDateItems of tField into tItems
+   convert tItems from dateItems to seconds
+   check "seconds out", the hxtSeconds of tField, tItems
+   add 1 to item 2 of tItems
+   set the hxtDateItems of tField to "2026,12,3,0,0,0,5"
+   put the hxtDateItems of tField into tItems
+   add 1 to item 2 of tItems
+   add 30 to item 3 of tItems
+   set the hxtDateItems of tField to tItems
+   check "dateItems carry over", the hxtDate of tField, "2027-02-02"
+   put the seconds into tItems
+   set the hxtSeconds of tField to tItems
+   convert tItems from seconds to dateItems
+   check "seconds in", the hxtDateItems of tField, item 1 to 3 of tItems & ",0,0,0," & item 7 of tItems
+   put the date into tItems
+   convert tItems to dateItems
+   set the hxtDateItems of tField to tItems
+   set the hxtDate of tLimited to "today"
+   check "the date via dateItems", the hxtDate of tField, the hxtDate of tLimited
+   set the hxtDate of tLimited to empty
+   set the hxtDate of tField to empty
+   check "empty", the hxtDate of tField, empty
+   check "empty dateItems", the hxtDateItems of tField, empty
+   check "no message from script", gChanged, empty
+
+   # typing
+   put "2026-12-03" into field "input" of tField
+   dispatch "returnInField" to field "input" of tField
+   check "typed", the hxtDate of tField, "2026-12-03"
+   check "typed message", gChanged, "2026-12-03" & return
+   put "nonsense" into field "input" of tField
+   dispatch "returnInField" to field "input" of tField
+   check "invalid kept", the hxtDate of tField, "2026-12-03"
+   check "invalid message", gInvalid, "nonsense" & return
+   snap "1-error"
+   dispatch "rawKeyDown" to field "input" of tField with 65307
+   check "escape restores", the text of field "input" of tField, the hxtDateText of tField
+
+   # resizing the group lays it out again
+   set the width of tField to 220
+   check "resized by width", the width of graphic "frame" of tField, 220
+   set the hxtWidth of tField to 170
+   check "resized by hxtWidth", the width of tField & comma & the width of graphic "frame" of tField, "170,170"
+   set the topLeft of tField to 30,30
+   check "moved", the topLeft of graphic "frame" of tField, "30,30"
+   set the topLeft of tField to 20,20
+
+   # range
+   set the hxtMinDate of tLimited to "2026-12-10"
+   set the hxtMaxDate of tLimited to "2026-12-20"
+   set the hxtDate of tLimited to "2027-01-01"
+   check "clamped", the hxtDate of tLimited, "2026-12-20"
+   put "1 Dec 2026" into field "input" of tLimited
+   dispatch "returnInField" to field "input" of tLimited
+   check "out of range typed", the hxtDate of tLimited, "2026-12-20"
+
+   # inline calendar
+   put empty into gChanged
+   set the hxtDate of tCalendar to "2026-12-03"
+   put the long id of field "keys" of tCalendar into tKeys
+   dispatch "rawKeyDown" to tKeys with 65363
+   dispatch "rawKeyDown" to tKeys with 65364
+   dispatch "rawKeyDown" to tKeys with 65293
+   check "keys: right, down, return", the hxtDate of tCalendar, "2026-12-11"
+   check "calendar message", gChanged, "2026-12-11" & return
+   dispatch "rawKeyDown" to tKeys with 65366
+   dispatch "rawKeyDown" to tKeys with 65366
+   dispatch "rawKeyDown" to tKeys with 65367
+   snap "2-keyboard"
+   dispatch "rawKeyDown" to tKeys with 32
+   check "keys: two pages, end", the hxtDate of tCalendar is among the items of "2027-02-13,2027-02-14", true
+   set the hxtDate of tCalendar to "2026-01-31"
+   dispatch "hxtdpActivate" to tCalendar with "next"
+   dispatch "rawKeyDown" to tKeys with 65293
+   check "next month keeps in month", the hxtDate of tCalendar, "2026-02-28"
+   dispatch "hxtdpActivate" to tCalendar with "title"
+   snap "3-months"
+   dispatch "hxtdpActivate" to tCalendar with "title"
+   snap "4-years"
+   dispatch "hxtdpActivate" to tCalendar with "big,1"
+   dispatch "hxtdpActivate" to tCalendar with "big,7"
+   dispatch "hxtdpActivate" to tCalendar with "day,10"
+   check "year, month, day", char 1 to 7 of the hxtDate of tCalendar, "2017-07"
+   set the hxtFirstDayOfWeek of tCalendar to 1
+   check "sunday first", char 1 to 2 of the label of graphic "wd1" of tCalendar is among the items of "Su,su", true
+   set the hxtFirstDayOfWeek of tCalendar to "auto"
+   set the hxtDate of tCalendar to "today"
+
+   # drop-down
+   put empty into gChanged
+   set the hxtDate of tField to "2026-12-03"
+   dispatch "rawKeyDown" to field "input" of tField with 65364
+   put the cPopup of tField into tPopup
+   check "popup open", exists(tPopup), true
+   snap "5-popup"
+   dispatch "rawKeyDown" to field "keys" of group "calendar" of tPopup with 65363
+   dispatch "rawKeyDown" to field "keys" of group "calendar" of tPopup with 65293
+   check "picked from popup", the hxtDate of tField, "2026-12-04"
+   check "popup message", gChanged, "2026-12-04" & return
+   wait 200 milliseconds with messages
+   check "popup gone", exists(tPopup), false
+   check "nothing left behind", the number of groups of card 1 of stack "dpTest", 3
+
+   dispatch "rawKeyDown" to field "input" of tLimited with 65364
+   snap "6-range"
+   put the cPopup of tLimited into tPopup
+   dispatch "rawKeyDown" to field "keys" of group "calendar" of tPopup with 65307
+   wait 200 milliseconds with messages
+   check "escape closes", the cPopup of tLimited, empty
+   snap "7-closed"
+end runTests

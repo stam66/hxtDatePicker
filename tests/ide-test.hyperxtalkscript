@@ -1,0 +1,94 @@
+script "hxtDatePickerIdeTest"
+# Opened by tests/run-ide.sh as the argument of a development IDE engine:
+# makes a date field and a calendar as the Tools palette would, works them
+# through the inspector's handlers, and logs what happened.
+
+on openStack
+   send "waitForIde 0" to me in 3 seconds
+end openStack
+
+command note pText
+   open file $DP_IDELOG for append
+   write pText & return to file $DP_IDELOG
+   close file $DP_IDELOG
+end note
+
+command waitForIde pTries
+   if there is a stack "revTools" and the mode of stack "revTools" is not 0 then
+      send "ideTest" to me in 3 seconds
+   else if pTries > 60 then
+      note "the IDE did not start"
+      note "done"
+      quit
+   else
+      send "waitForIde" && (pTries + 1) to me in 1 second
+   end if
+end waitForIde
+
+command snapStack pStack, pName
+   local tSize
+   put (2 * the width of stack pStack) & comma & (2 * the height of stack pStack) into tSize
+   export snapshot from this card of stack pStack at size tSize to file ($DP_IDELOG & "." & pName & ".png") as PNG
+end snapStack
+
+command ideTest
+   local tError, tField, tCalendar, tInfo, tSection, tList, tStack, tKey
+   try
+      note "library loaded:" && (there is a stack "com.hyperxtalk.library.datepicker")
+      note "in the classic controls:" && ("com.livecode.interface.classic.DateField" is among the keys of revIDEClassicControls()) && ("com.livecode.interface.classic.Calendar" is among the keys of revIDEClassicControls())
+      create stack "dpIde"
+      set the width of stack "dpIde" to 560
+      set the height of stack "dpIde" to 420
+      set the loc of stack "dpIde" to the screenLoc
+      set the defaultStack to "dpIde"
+      revIDECreateObject "com.livecode.interface.classic.DateField", the long id of stack "dpIde", "120,40"
+      put the result into tField
+      note "date field:" && the name of tField && "| type" && ideObjectTypeFromObject(tField) && "| rect" && the rect of tField
+      revIDECreateObject "com.livecode.interface.classic.Calendar", the long id of stack "dpIde", "400,180"
+      put the result into tCalendar
+      note "calendar:" && the name of tCalendar && "| type" && ideObjectTypeFromObject(tCalendar) && "| rect" && the rect of tCalendar
+      note "where:" && tField
+      note "groups on the card:" && the number of groups of this card of stack "dpIde" && "controls:" && the number of controls of this card of stack "dpIde"
+
+      revIDESetDatePickerProperty tField, "hxtDate", "3 Dec 2026"
+      revIDESetDatePickerProperty tField, "hxtFirstDayOfWeek", "Sunday"
+      revIDESetDatePickerProperty tField, "hxtDateFormat", "long"
+      note "set through the inspector's setter:" && revIDEGetDatePickerProperty(tField, "hxtDate") && revIDEGetDatePickerProperty(tField, "hxtFirstDayOfWeek") && the hxtFirstDayOfWeek of tField && the text of field "input" of tField
+      revIDESetDatePickerProperty tCalendar, "hxtAccentColor", "200,60,120"
+      revIDESetDatePickerProperty tCalendar, "hxtDate", "2026-12-25"
+
+      put revIDEPropertiesInfo(tField) into tInfo
+      put the keys of tInfo into tList
+      sort tList
+      replace return with comma in tList
+      note "inspector sections:" && tList
+      set the width of tField to 220
+      note "resized:" && the rect of tField && "frame" && the rect of graphic "frame" of tField
+
+      choose pointer tool
+      try
+         select tField
+      catch tError
+         note "select failed:" && line 1 of tError
+         revIDESelectObjects tField
+      end try
+      note "selected:" && the selectedObjects
+      wait 1 second with messages
+      snapStack "dpIde", "stack"
+      snapStack "revTools", "tools"
+      revIDEOpenInspectorForObjects tField
+      wait 2 seconds with messages
+      repeat for each line tStack in the openStacks
+         if tStack begins with "revPropertyInspector" or tStack contains "Inspector" then
+            note "inspector stack:" && tStack
+            snapStack tStack, "inspector"
+            exit repeat
+         end if
+      end repeat
+   catch tError
+      note "ERROR" && tError
+   end try
+   note "done"
+   lock messages
+   quit
+end ideTest

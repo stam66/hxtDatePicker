@@ -1,0 +1,131 @@
+script "hxtDatePickerDemo"
+/*
+Two date fields and a calendar made with hxtDatePicker.
+
+Open this stack and choose the browse tool. Type a date or press the Down
+arrow in a field, click the calendar button, click the calendar's title to
+pick a month or a year. Nothing is saved: the controls are made each time
+the stack opens.
+*/
+
+on preOpenStack
+   if the number of controls of card 1 of me is 0 then
+      buildDemo
+   end if
+   set the loc of me to the screenLoc
+end preOpenStack
+
+command buildDemo
+   local tFolder, tLibrary, tField
+   set the itemDelimiter to slash
+   put item 1 to -2 of the effective filename of me into tFolder
+   set the itemDelimiter to comma
+   put the long id of stack (tFolder & "/hxtdatepicker.hyperxtalkscript") into tLibrary
+   start using tLibrary
+
+   set the title of me to "hxtDatePicker demo"
+   set the width of me to 600
+   set the height of me to 500
+   set the defaultStack to the short name of me
+
+   lock screen
+   makeLabel "Appointment (from today on)", "24,24,280,42"
+   hxtCreateDateField "Appointment", "24,46,204,74"
+   put the result into tField
+   set the hxtMinDate of tField to "today"
+
+   makeLabel "Date of birth (long format, not after today)", "24,98,300,116"
+   hxtCreateDateField "Birth", "24,120,244,148"
+   put the result into tField
+   set the hxtMaxDate of tField to "today"
+   set the hxtDateFormat of tField to "long"
+
+   makeLabel "A calendar left open on the card", "328,24,576,42"
+   hxtCreateCalendar "Month", "328,46"
+
+   makeLabel "Choose or type a date.", "24,456,576,476"
+   set the name of the last field to "Status"
+   unlock screen
+end buildDemo
+
+command makeLabel pText, pRect
+   local tLabel
+   create field "Label"
+   put it into tLabel
+   set the rect of tLabel to pRect
+   set the opaque of tLabel to false
+   set the showBorder of tLabel to false
+   set the lockText of tLabel to true
+   set the traversalOn of tLabel to false
+   set the textSize of tLabel to 12
+   set the margins of tLabel to 0
+   set the text of tLabel to pText
+end makeLabel
+
+on hxtDateChanged pDate
+   local tText
+   if pDate is empty then
+      put "was cleared" into tText
+   else
+      put "is now" && pDate && "(" & the hxtDateText of the target & ")" into tText
+   end if
+   put the short name of the target && tText into field "Status"
+end hxtDateChanged
+
+on hxtDateInvalid pText
+   put quote & pText & quote && "is not a date" && the short name of the target && "can take" into field "Status"
+end hxtDateInvalid
+
+# With DP_SELFTEST set, the stack clicks its own controls and logs what
+# happened: the check tests/run-window.sh makes in a real window.
+on openStack
+   if $DP_SELFTEST is not empty then send "selfTest" to me in 2 seconds
+end openStack
+
+command note pText
+   open file $DP_SELFTEST for append
+   write pText & return to file $DP_SELFTEST
+   close file $DP_SELFTEST
+end note
+
+command selfTest
+   local tField, tPopup, tError, tSize
+   try
+      set the defaultStack to the short name of me
+      choose browse tool
+      put the long id of group "Birth" into tField
+      set the hxtDate of tField to "1990-05-17"
+      click at the loc of graphic "btn" of tField
+      put the cPopup of tField into tPopup
+      note "popup after click on button:" && exists(tPopup)
+      note "focus in calendar:" && (the long id of the focusedObject is the long id of field "keys" of group "calendar" of tPopup)
+      set the cursor to arrow
+      put (2 * the width of me) & comma & (2 * the height of me) into tSize
+      export snapshot from card 1 of me at size tSize to file ($DP_SELFTEST & ".open.png") as PNG
+      click at the loc of graphic "d10" of group "calendar" of tPopup
+      note "date after click on a day:" && the hxtDate of tField
+      note "status:" && field "Status"
+      wait 300 milliseconds with messages
+      note "popup deleted:" && not exists(tPopup)
+      click at the loc of graphic "btn" of tField
+      put the cPopup of tField into tPopup
+      click at the loc of graphic "next" of group "calendar" of tPopup
+      click at the loc of graphic "next" of group "calendar" of tPopup
+      note "title after two clicks on next:" && the label of graphic "title" of group "calendar" of tPopup
+      click at 300,490
+      wait 300 milliseconds with messages
+      note "closed by a click outside:" && (the cPopup of tField is empty) && "date kept:" && the hxtDate of tField
+      click at the loc of graphic "d20" of group "Month"
+      note "inline calendar:" && the hxtDate of group "Month"
+      click at the loc of field "input" of group "Appointment"
+      type "tomorrow"
+      type return
+      note "typed tomorrow:" && the hxtDate of group "Appointment" && "focus:" && (the long id of the focusedObject is the long id of field "input" of group "Appointment")
+      export snapshot from card 1 of me at size tSize to file ($DP_SELFTEST & ".end.png") as PNG
+   catch tError
+      note "ERROR" && tError
+   end try
+   note "done"
+   lock messages
+   quit
+end selfTest
