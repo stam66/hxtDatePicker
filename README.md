@@ -50,3 +50,7 @@ The drop-down is drawn on the card, so it cannot reach outside the window.
 A widget's own code is not told about key presses or focus in this engine
 (those events are switched off), so it could not handle keyboard navigation
 itself. That is why this is a script library and not a widget.
+
+## Licence
+
+MIT. See `LICENSE`.
