@@ -196,6 +196,22 @@ command runTests
    set the hxtFirstDayOfWeek of tCalendar to "auto"
    set the hxtDate of tCalendar to "today"
 
+   # the system changes between light and dark: the engine tells the card
+   set the hxtAppearance of tCalendar to "dark"
+   set the hxtAppearance of tField to "dark"
+   check "drawn dark", the backgroundColor of graphic "bg" of tCalendar, "44,44,46"
+   lock messages
+   set the cAppearance of tCalendar to "auto"
+   set the cAppearance of tField to "auto"
+   unlock messages
+   send "systemAppearanceChanged" to card 1 of stack "dpTest"
+   check "calendar follows the system", the backgroundColor of graphic "bg" of tCalendar, "255,255,255"
+   check "field follows the system", the backgroundColor of graphic "frame" of tField, "255,255,255"
+   if $DP_DARK is "1" then
+      set the hxtAppearance of tField to "dark"
+      set the hxtAppearance of tCalendar to "dark"
+   end if
+
    # drop-down
    put empty into gChanged
    set the hxtDate of tField to "2026-12-03"

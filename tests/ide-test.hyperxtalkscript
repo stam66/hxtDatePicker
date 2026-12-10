@@ -65,6 +65,32 @@ command ideTest
       set the width of tField to 220
       note "resized:" && the rect of tField && "frame" && the rect of graphic "frame" of tField
 
+      # The system's appearance changes: the engine sends the current card
+      # systemAppearanceChanged. Drawn dark or light by hand first, the
+      # controls must come back to what the system has.
+      local tWanted, tWantedField
+      put the backgroundColor of graphic "bg" of tCalendar into tWanted
+      put the backgroundColor of graphic "frame" of tField into tWantedField
+      local tWhere
+      repeat for each line tKey in the stacksInUse
+         if tKey contains "datepicker" then put "in use" after tWhere
+      end repeat
+      repeat for each line tKey in the backScripts
+         if tKey contains "datepicker" then put "back" after tWhere
+      end repeat
+      note "library is in the message path:" && tWhere
+      repeat for each item tKey in "dark,light"
+         set the hxtAppearance of tCalendar to tKey
+         set the hxtAppearance of tField to tKey
+         lock messages
+         set the cAppearance of tCalendar to "auto"
+         set the cAppearance of tField to "auto"
+         unlock messages
+         send "systemAppearanceChanged" to this card of stack "dpIde"
+         wait 300 milliseconds with messages
+         note "after a change from" && tKey & ": calendar follows" && (the backgroundColor of graphic "bg" of tCalendar is tWanted) && "| field follows" && (the backgroundColor of graphic "frame" of tField is tWantedField)
+      end repeat
+
       choose pointer tool
       try
          select tField
