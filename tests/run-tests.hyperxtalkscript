@@ -154,6 +154,21 @@ command runTests
    set the topLeft of tField to 30,30
    check "moved", the topLeft of graphic "frame" of tField, "30,30"
    set the topLeft of tField to 20,20
+   check "field can be resized by hand", the lockLoc of tField, false
+   local tWas
+   put the rect of tField into tWas
+   set the rect of tField to "20,20,30,25"
+   check "field has a smallest size", the width of tField & comma & the height of tField, "90,22"
+   set the rect of tField to "20,20,260,60"
+   check "field takes a height", the rect of graphic "frame" of tField, "20,20,260,60"
+   set the rect of tField to tWas
+
+   # a calendar keeps its size and is never cut off
+   put the rect of tCalendar into tWas
+   set the rect of tCalendar to (item 1 of tWas) & comma & (item 2 of tWas) & comma & (item 1 of tWas + 120) & comma & (item 2 of tWas + 100)
+   check "calendar not cut off", the rect of tCalendar, tWas
+   set the rect of tCalendar to (item 1 of tWas) & comma & (item 2 of tWas) & comma & (item 3 of tWas + 90) & comma & (item 4 of tWas + 70)
+   check "calendar not stretched", the rect of tCalendar & "|" & the rect of graphic "bg" of tCalendar, tWas & "|" & tWas
 
    # range
    set the hxtMinDate of tLimited to "2026-12-10"
