@@ -161,6 +161,15 @@ command runTests
    check "field has a smallest size", the width of tField & comma & the height of tField, "90,22"
    set the rect of tField to "20,20,260,60"
    check "field takes a height", the rect of graphic "frame" of tField, "20,20,260,60"
+   check "icon grows with the height", the width of graphic "ico1" of tField, 20
+   check "space right of the icon is kept", the right of tField - the right of graphic "ico1" of tField, 7
+   check "text grows with the height", the textSize of tField, 19
+   snap "1-tall"
+   set the textSize of tField to 12
+   set the rect of tField to "20,20,260,80"
+   check "a chosen text size keeps its proportion", the textSize of tField, 18
+   set the rect of tField to "20,20,260,60"
+   set the textSize of tField to 19
    set the rect of tField to tWas
 
    # a calendar keeps its size and is never cut off
