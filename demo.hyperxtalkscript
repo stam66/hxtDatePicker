@@ -20,7 +20,12 @@ command buildDemo
    set the itemDelimiter to slash
    put item 1 to -2 of the effective filename of me into tFolder
    set the itemDelimiter to comma
-   put the long id of stack (tFolder & "/hxtdatepicker.hyperxtalkscript") into tLibrary
+   -- the installed library if there is one, otherwise the copy beside this file
+   if there is a stack "hxtDatePicker" then
+      put the long id of stack "hxtDatePicker" into tLibrary
+   else
+      put the long id of stack (tFolder & "/hxtdatepicker.hyperxtalkscript") into tLibrary
+   end if
    start using tLibrary
 
    set the title of me to "hxtDatePicker demo"
